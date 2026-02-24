@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PitchSplit — หารค่าสนามฟุตบอล</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* ===== RESET & BASE ===== */
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg:        #0f0f0f;
+      --surface:   #1a1a1a;
+      --card:      #222222;
+      --border:    #333333;
+      --text:      #e4e4e4;
+      --muted:     #888888;
+      --accent:    #22c55e;
+      --accent-dim:#166534;
+      --danger:    #ef4444;
+      --radius:    12px;
+      --shadow:    0 4px 24px rgba(0,0,0,.4);
+    }
+
+    html { font-size: 16px; }
+
+    body {
+      font-family: 'Kanit', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      line-height: 1.6;
+    }
+
+    /* ===== LOADING SCREEN ===== */
+    #loading-screen {
+      position: fixed; inset: 0;
+      background: var(--bg);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      z-index: 9999;
+      transition: opacity .5s, visibility .5s;
+    }
+    #loading-screen.hidden { opacity: 0; visibility: hidden; }
+
+    .loader-icon {
+      width: 64px; height: 64px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+      margin-bottom: 24px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .loader-title { font-size: 2rem; font-weight: 700; letter-spacing: -1px; }
+    .loader-title span { color: var(--accent); }
+    .loader-sub { color: var(--muted); margin-top: 8px; font-size: .9rem; }
+
+    /* ===== LAYOUT ===== */
+    .app {
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 24px 16px 80px;
+      opacity: 0;
+      transition: opacity .5s .3s;
+    }
+    .app.visible { opacity: 1; }
+
+    header { text-align: center; margin-bottom: 32px; }
+    header h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: -1px; }
+    header h1 span { color: var(--accent); }
+    header p { color: var(--muted); font-size: .85rem; margin-top: 4px; }
+
+    /* ===== CARD ===== */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow);
+    }
+    .card-title {
+      font-size: .8rem;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+
+    /* ===== INPUTS ===== */
+    .field { margin-bottom: 16px; }
+    .field:last-child { margin-bottom: 0; }
+
+    label {
+      display: block;
+      font-size: .85rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    input[type="number"] {
+      width: 100%;
+      padding: 12px 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 1rem;
+      font-family: inherit;
+      outline: none;
+      transition: border-color .2s;
+    }
+    input:focus { border-color: var(--accent); }
+    input::placeholder { color: #555; }
+
+    /* ===== GROUP ROWS ===== */
+    #group-list { display: flex; flex-direction: column; gap: 12px; }
+
+    .group-row {
+      display: flex; align-items: center; gap: 10px;
+      animation: fadeIn .25s ease;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .group-row input[type="number"] { width: 80px; flex-shrink: 0; text-align: center; }
+    .group-row .group-label { color: var(--muted); font-size: .85rem; white-space: nowrap; }
+
+    .btn-remove {
+      width: 32px; height: 32px;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--danger);
+      font-size: 1.1rem;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background .2s, border-color .2s;
+      flex-shrink: 0;
+    }
+    .btn-remove:hover { background: rgba(239,68,68,.1); border-color: var(--danger); }
+
+    .btn-add {
+      width: 100%;
+      margin-top: 12px;
+      padding: 10px;
+      background: transparent;
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      color: var(--muted);
+      font-size: .85rem;
+      font-family: inherit;
+      cursor: pointer;
+      transition: border-color .2s, color .2s;
+    }
+    .btn-add:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* ===== BUTTONS ===== */
+    .btn {
+      padding: 12px 24px;
+      border: none;
+      border-radius: 8px;
+      font-size: .95rem;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background .2s, transform .1s;
+    }
+    .btn:active { transform: scale(.97); }
+
+    .btn-primary { background: var(--accent); color: #000; width: 100%; }
+    .btn-primary:hover { background: #16a34a; }
+
+    .btn-secondary {
+      background: var(--card); color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { background: var(--border); }
+
+    .btn-outline-accent {
+      background: transparent; color: var(--accent);
+      border: 1px solid var(--accent);
+    }
+    .btn-outline-accent:hover { background: rgba(34,197,94,.1); }
+
+    .btn-group { display: flex; gap: 10px; margin-top: 16px; }
+    .btn-group .btn { flex: 1; }
+
+    /* ===== MODAL OVERLAY ===== */
+    .modal-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,.7);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 5000;
+      opacity: 0; visibility: hidden;
+      transition: opacity .3s, visibility .3s;
+      padding: 16px;
+    }
+    .modal-overlay.show { opacity: 1; visibility: visible; }
+
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px 24px;
+      width: 100%; max-width: 460px;
+      max-height: 85dvh;
+      overflow-y: auto;
+      box-shadow: 0 16px 48px rgba(0,0,0,.6);
+      transform: translateY(24px) scale(.96);
+      transition: transform .3s;
+    }
+    .modal-overlay.show .modal { transform: translateY(0) scale(1); }
+
+    .modal-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 20px;
+    }
+    .modal-header .card-title { margin-bottom: 0; }
+
+    .btn-close {
+      width: 36px; height: 36px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--muted);
+      font-size: 1.2rem;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background .2s, color .2s;
+    }
+    .btn-close:hover { background: var(--border); color: var(--text); }
+
+    /* ===== RESULTS ===== */
+    .result-highlight {
+      text-align: center; padding: 20px;
+      background: linear-gradient(135deg, var(--accent-dim), transparent);
+      border: 1px solid var(--accent-dim);
+      border-radius: var(--radius);
+      margin-bottom: 16px;
+    }
+    .result-highlight .big-number { font-size: 2rem; font-weight: 700; color: var(--accent); }
+    .result-highlight .unit { font-size: .85rem; color: var(--muted); margin-top: 2px; }
+
+    .result-table { width: 100%; border-collapse: collapse; }
+    .result-table th, .result-table td { padding: 10px 12px; text-align: left; font-size: .9rem; }
+    .result-table th {
+      color: var(--muted); font-weight: 500; font-size: .75rem;
+      text-transform: uppercase; letter-spacing: 1px;
+      border-bottom: 1px solid var(--border);
+    }
+    .result-table td { border-bottom: 1px solid var(--border); }
+    .result-table tr:last-child td { border-bottom: none; }
+    .result-table .num-cell { text-align: center; }
+    .result-table th.num-cell { text-align: center; }
+    .result-table .amount { text-align: right; font-weight: 600; color: var(--accent); }
+    .result-table th.amount { text-align: right; }
+
+    .result-footer {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 14px 0 0;
+      border-top: 1px solid var(--border);
+      margin-top: 8px; font-size: .9rem;
+    }
+    .result-footer .label { color: var(--muted); }
+    .result-footer .total { font-weight: 700; font-size: 1.05rem; }
+
+    .check-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 14px; border-radius: 20px;
+      font-size: .8rem; font-weight: 600; margin-top: 12px;
+    }
+    .check-badge.ok  { background: rgba(34,197,94,.12); color: var(--accent); }
+    .check-badge.err { background: rgba(239,68,68,.12); color: var(--danger); }
+
+    .result-actions {
+      display: flex; gap: 10px;
+      margin-top: 20px;
+    }
+    .result-actions .btn { flex: 1; }
+
+    /* ===== ERROR ===== */
+    .error-msg {
+      background: rgba(239,68,68,.1);
+      border: 1px solid rgba(239,68,68,.3);
+      color: var(--danger);
+      padding: 12px 16px; border-radius: 8px;
+      font-size: .85rem; margin-bottom: 16px;
+      display: none;
+    }
+    .error-msg.show { display: block; animation: fadeIn .3s; }
+
+    /* ===== TOAST ===== */
+    .toast {
+      position: fixed; bottom: 24px; left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--card); border: 1px solid var(--border);
+      color: var(--text); padding: 12px 24px;
+      border-radius: 10px; font-size: .85rem;
+      box-shadow: var(--shadow); opacity: 0;
+      transition: transform .3s, opacity .3s;
+      z-index: 100; pointer-events: none;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* ===== RESPONSIVE ===== */
+    @media (max-width: 420px) {
+      .app { padding: 16px 12px 80px; }
+      .card { padding: 16px; }
+      header h1 { font-size: 1.5rem; }
+      .group-row input[type="number"] { width: 64px; }
+      .result-highlight .big-number { font-size: 1.6rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ===== LOADING SCREEN ===== -->
+  <div id="loading-screen">
+    <div class="loader-icon"></div>
+    <div class="loader-title">Pitch<span>Split</span></div>
+    <div class="loader-sub">กำลังโหลด...</div>
+  </div>
+
+  <!-- ===== MAIN APP ===== -->
+  <div class="app" id="app">
+    <header>
+      <h1>Pitch<span>Split</span></h1>
+      <p>หารค่าสนามฟุตบอล — ตามเวลาที่เล่นจริง</p>
+    </header>
+
+    <div id="error-box" class="error-msg"></div>
+
+    <!-- Pitch Price -->
+    <div class="card">
+      <div class="card-title">ค่าสนาม</div>
+      <div class="field">
+        <label for="total-price">ราคาสนามทั้งหมด (บาท)</label>
+        <input type="number" id="total-price" placeholder="เช่น 1500" min="0" step="any" />
+      </div>
+    </div>
+
+    <!-- Groups -->
+    <div class="card">
+      <div class="card-title">จำนวนคนแยกตามชั่วโมงที่เล่น</div>
+      <div id="group-list"></div>
+      <button class="btn-add" id="btn-add-group" type="button">+ เพิ่มกลุ่มชั่วโมง</button>
+    </div>
+
+    <!-- Action Buttons -->
+    <button class="btn btn-primary" id="btn-calculate" type="button">คำนวณ</button>
+    <div class="btn-group">
+      <button class="btn btn-secondary" id="btn-reset" type="button">Reset</button>
+    </div>
+
+  </div>
+
+  <!-- ===== RESULT MODAL ===== -->
+  <div class="modal-overlay" id="result-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="card-title">ผลลัพธ์</div>
+        <button class="btn-close" id="btn-close-modal" type="button">&times;</button>
+      </div>
+
+      <div class="result-highlight">
+        <div class="big-number" id="price-per-unit">0.00</div>
+        <div class="unit">บาท / person-hour</div>
+      </div>
+
+      <table class="result-table">
+        <thead>
+          <tr>
+            <th>กลุ่ม</th>
+            <th class="num-cell">คน</th>
+            <th class="num-cell">ชม.</th>
+            <th class="amount">จ่าย/คน</th>
+          </tr>
+        </thead>
+        <tbody id="result-body"></tbody>
+      </table>
+
+      <div class="result-footer">
+        <span class="label">รวมทั้งหมด</span>
+        <span class="total" id="result-total">0.00 บาท</span>
+      </div>
+
+      <div style="text-align:center;">
+        <div class="check-badge" id="check-badge"></div>
+      </div>
+
+      <div class="result-actions">
+        <button class="btn btn-outline-accent" id="btn-copy" type="button">Copy Result</button>
+        <button class="btn btn-secondary" id="btn-close-modal-2" type="button">ปิด</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // ===== DOM =====
+    const DOM = {
+      loadingScreen : document.getElementById('loading-screen'),
+      app           : document.getElementById('app'),
+      totalPrice    : document.getElementById('total-price'),
+      groupList     : document.getElementById('group-list'),
+      btnAddGroup   : document.getElementById('btn-add-group'),
+      btnCalculate  : document.getElementById('btn-calculate'),
+      btnReset      : document.getElementById('btn-reset'),
+      btnCopy       : document.getElementById('btn-copy'),
+      resultModal   : document.getElementById('result-modal'),
+      btnCloseModal : document.getElementById('btn-close-modal'),
+      btnCloseModal2: document.getElementById('btn-close-modal-2'),
+      pricePerUnit  : document.getElementById('price-per-unit'),
+      resultBody    : document.getElementById('result-body'),
+      resultTotal   : document.getElementById('result-total'),
+      checkBadge    : document.getElementById('check-badge'),
+      errorBox      : document.getElementById('error-box'),
+      toast         : document.getElementById('toast'),
+    };
+
+    // ===== LOADING =====
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        DOM.loadingScreen.classList.add('hidden');
+        DOM.app.classList.add('visible');
+      }, 800);
+    });
+
+    // ===== GROUP MANAGEMENT =====
+    function addGroup(hours = '', people = '') {
+      const row = document.createElement('div');
+      row.className = 'group-row';
+      row.innerHTML = `
+        <input type="number" placeholder="ชม." min="0" step="any" value="${hours}" />
+        <span class="group-label">ชม.</span>
+        <input type="number" placeholder="คน" min="1" step="1" value="${people}" />
+        <span class="group-label">คน</span>
+        <button class="btn-remove" type="button" title="ลบ">&times;</button>
+      `;
+      row.querySelector('.btn-remove').addEventListener('click', () => row.remove());
+      DOM.groupList.appendChild(row);
+    }
+
+    function getGroups() {
+      const rows = DOM.groupList.querySelectorAll('.group-row');
+      return Array.from(rows).map(row => {
+        const inputs = row.querySelectorAll('input');
+        return {
+          hours  : parseFloat(inputs[0].value) || 0,
+          people : parseInt(inputs[1].value) || 0,
+        };
+      });
+    }
+
+    // ===== VALIDATION =====
+    function validate(totalPrice, groups) {
+      if (isNaN(totalPrice) || totalPrice <= 0) {
+        return 'กรุณากรอกราคาสนามให้ถูกต้อง (มากกว่า 0)';
+      }
+      if (groups.length === 0) {
+        return 'กรุณาเพิ่มกลุ่มผู้เล่นอย่างน้อย 1 กลุ่ม';
+      }
+      if (groups.some(g => g.hours < 0)) {
+        return 'จำนวนชั่วโมงต้องไม่ติดลบ';
+      }
+      if (groups.some(g => g.people <= 0)) {
+        return 'จำนวนคนในแต่ละกลุ่มต้องมากกว่า 0';
+      }
+
+      const totalPersonHours = groups.reduce((sum, g) => sum + (g.hours * g.people), 0);
+      if (totalPersonHours === 0) {
+        return 'ชั่วโมงรวมทั้งหมดเป็น 0 — ไม่สามารถคำนวณได้';
+      }
+
+      return null;
+    }
+
+    // ===== CALCULATION =====
+    function calculate(totalPrice, groups) {
+      const totalPersonHours = groups.reduce((sum, g) => sum + (g.hours * g.people), 0);
+      const pricePerUnit = totalPrice / totalPersonHours;
+
+      const results = groups.map(g => ({
+        hours      : g.hours,
+        people     : g.people,
+        perPerson  : Math.round(g.hours * pricePerUnit * 100) / 100,
+        subtotal   : Math.round(g.hours * pricePerUnit * g.people * 100) / 100,
+      }));
+
+      const sumPayments = results.reduce((sum, r) => sum + r.subtotal, 0);
+      const roundedSum = Math.round(sumPayments * 100) / 100;
+      const totalPeople = groups.reduce((sum, g) => sum + g.people, 0);
+
+      return {
+        pricePerUnit     : Math.round(pricePerUnit * 100) / 100,
+        totalPersonHours : Math.round(totalPersonHours * 100) / 100,
+        totalPeople,
+        results,
+        sumPayments : roundedSum,
+        isBalanced  : Math.abs(roundedSum - totalPrice) < 0.02,
+      };
+    }
+
+    // ===== RENDER =====
+    function renderResults(data, totalPrice) {
+      DOM.pricePerUnit.textContent = data.pricePerUnit.toFixed(2);
+
+      DOM.resultBody.innerHTML = data.results.map((r, i) => `
+        <tr>
+          <td>กลุ่ม ${i + 1}</td>
+          <td class="num-cell">${r.people}</td>
+          <td class="num-cell">${r.hours}</td>
+          <td class="amount">${r.perPerson.toFixed(2)}</td>
+        </tr>
+      `).join('');
+
+      DOM.resultTotal.textContent = `${data.sumPayments.toFixed(2)} บาท`;
+
+      if (data.isBalanced) {
+        DOM.checkBadge.className = 'check-badge ok';
+        DOM.checkBadge.textContent = '✓ ยอดรวมตรงกับราคาสนาม';
+      } else {
+        DOM.checkBadge.className = 'check-badge err';
+        DOM.checkBadge.textContent = `✗ ผลต่างจากการปัดเศษ: ${Math.abs(data.sumPayments - totalPrice).toFixed(2)} บาท`;
+      }
+
+      DOM.resultModal.classList.add('show');
+    }
+
+    // ===== COPY =====
+    function buildCopyText(data, totalPrice) {
+      let t = `⚽ PitchSplit — สรุปค่าสนาม\n`;
+      t += `━━━━━━━━━━━━━━━━━━━━━\n`;
+      t += `💰 ราคาสนาม: ${totalPrice.toFixed(2)} บาท\n`;
+      t += `👥 รวม: ${data.totalPeople} คน\n`;
+      t += `📊 ราคาต่อ person-hour: ${data.pricePerUnit.toFixed(2)} บาท\n`;
+      t += `━━━━━━━━━━━━━━━━━━━━━\n`;
+      data.results.forEach((r, i) => {
+        t += `▸ เล่น ${r.hours} ชม. (${r.people} คน) → จ่ายคนละ ${r.perPerson.toFixed(2)} บาท\n`;
+      });
+      t += `━━━━━━━━━━━━━━━━━━━━━\n`;
+      t += `✅ รวม: ${data.sumPayments.toFixed(2)} บาท`;
+      return t;
+    }
+
+    // ===== UI HELPERS =====
+    function showError(msg) {
+      DOM.errorBox.textContent = msg;
+      DOM.errorBox.classList.add('show');
+    }
+
+    function hideError() { DOM.errorBox.classList.remove('show'); }
+
+    function showToast(msg) {
+      DOM.toast.textContent = msg;
+      DOM.toast.classList.add('show');
+      setTimeout(() => DOM.toast.classList.remove('show'), 2000);
+    }
+
+    // ===== RESET =====
+    function resetAll() {
+      DOM.totalPrice.value = '';
+      DOM.groupList.innerHTML = '';
+      DOM.resultModal.classList.remove('show');
+      hideError();
+      addGroup(2, '');
+      addGroup(1, '');
+      DOM.totalPrice.focus();
+    }
+
+    // ===== EVENTS =====
+    DOM.btnAddGroup.addEventListener('click', () => addGroup());
+
+    DOM.btnCalculate.addEventListener('click', () => {
+      hideError();
+      const totalPrice = parseFloat(DOM.totalPrice.value);
+      const groups = getGroups();
+
+      const error = validate(totalPrice, groups);
+      if (error) { showError(error); return; }
+
+      const data = calculate(totalPrice, groups);
+      renderResults(data, totalPrice);
+
+      DOM.btnCopy.onclick = () => {
+        const text = buildCopyText(data, totalPrice);
+        navigator.clipboard.writeText(text).then(() => {
+          showToast('คัดลอกผลลัพธ์แล้ว!');
+        }).catch(() => {
+          showToast('ไม่สามารถคัดลอกได้');
+        });
+      };
+    });
+
+    DOM.btnReset.addEventListener('click', resetAll);
+
+    // ===== MODAL CLOSE =====
+    function closeModal() { DOM.resultModal.classList.remove('show'); }
+    DOM.btnCloseModal.addEventListener('click', closeModal);
+    DOM.btnCloseModal2.addEventListener('click', closeModal);
+    DOM.resultModal.addEventListener('click', (e) => {
+      if (e.target === DOM.resultModal) closeModal();
+    });
+
+    // ===== INIT =====
+    addGroup(2, '');
+    addGroup(1, '');
+  </script>
+</body>
+</html>
